@@ -26,8 +26,8 @@
   #wrap { flex: 1; min-height: 0; overflow: auto; display: flex; padding: 60px; cursor: grab; touch-action: pan-x pan-y;
           box-sizing: border-box; background: #f7f8fc radial-gradient(#d9dde8 1px, transparent 1px) 0 0 / 22px 22px; }
   #canvas { position: relative; margin: auto; flex-shrink: 0; }
-  svg { position: absolute; left: 0; top: 0; overflow: visible; }
-  path { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+  #canvas svg { position: absolute; left: 0; top: 0; overflow: visible; }
+  #canvas path { fill: none; stroke-width: 2.5; stroke-linecap: round; }
   .node { position: absolute; transform: translateY(-50%); padding: 7px 16px; border: 2px solid var(--c); border-radius: 10px;
           background: #fff; font-size: 14px; white-space: nowrap; cursor: pointer;
           box-shadow: 0 2px 6px rgba(0,0,0,.06); transition: box-shadow .15s; }
@@ -45,10 +45,45 @@
                     font-size: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.25); cursor: pointer; }
   .actions button:hover { background: #4c6ef5; color: #fff; }
   .actions [data-a=del]:hover { background: #e03131; }
-  #login { margin: auto; text-align: center; color: #6b7280; line-height: 1.5; }
-  #btnLogin { height: 44px; padding: 0 24px; margin-top: 12px; border: none; border-radius: 8px;
-              background: #4c6ef5; color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
-  body:not(.in) header > :not(.bar), body:not(.in) .bar > :not(.logo), body:not(.in) #canvas, body.in #login { display: none; }
+  body:not(.in) header, body:not(.in) #wrap, body.in #login { display: none; }
+
+  /* Màn hình mở đầu */
+  #login { flex: 1; overflow: auto; display: flex; flex-direction: column; padding: 24px;
+           background: radial-gradient(circle at 12% 18%, #e0e7ff, transparent 40%),
+                       radial-gradient(circle at 88% 85%, #d3f9e8, transparent 40%), #f7f8fc; }
+  .hero { margin: auto; width: 100%; max-width: 1080px; display: flex; align-items: center; gap: 56px; }
+  .intro { flex: 1.3; min-width: 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; }
+  .brand svg { width: 32px; height: 32px; }
+  .intro h1 { margin: 28px 0 16px; font-size: clamp(32px, 4.5vw, 50px); line-height: 1.15; letter-spacing: -0.02em; }
+  .intro h1 span { background: linear-gradient(90deg, #4c6ef5, #12b886); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .intro p { max-width: 460px; margin: 0 0 32px; font-size: 17px; line-height: 1.6; color: #4b5563; }
+  #btnLogin { display: inline-flex; align-items: center; gap: 12px; height: 52px; padding: 0 24px 0 8px; border: none; border-radius: 26px;
+              background: #4c6ef5; color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
+              box-shadow: 0 8px 24px rgba(76,110,245,.35); transition: transform .15s, box-shadow .15s; }
+  #btnLogin:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(76,110,245,.45); }
+  #btnLogin svg { width: 36px; height: 36px; padding: 8px; box-sizing: border-box; border-radius: 50%; background: #fff; }
+  .feats { display: flex; flex-wrap: wrap; gap: 10px; margin: 40px 0 0; padding: 0; list-style: none; }
+  .feats li { padding: 8px 14px; border-radius: 20px; background: #fff; font-size: 14px; color: #374151; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .feats li::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--c); }
+  .art { flex: 1; max-width: 480px; filter: drop-shadow(0 20px 40px rgba(31,41,55,.12)); }
+  .art path { fill: none; stroke-width: 2.5; }
+  .art text { font-size: 14px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+  .art .sub { font-size: 13px; font-weight: 500; fill: #374151; }
+  .legal { margin-top: 24px; text-align: center; font-size: 13px; }
+  .legal a { color: #6b7280; }
+  @media (prefers-reduced-motion: no-preference) {
+    .art { animation: float 6s ease-in-out infinite; }
+    .art path { stroke-dasharray: 300; stroke-dashoffset: 300; animation: draw 1s ease .3s forwards; }
+  }
+  @keyframes float { 50% { transform: translateY(-10px); } }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @media (max-width: 760px) {
+    .hero { flex-direction: column; gap: 32px; text-align: center; }
+    .brand, .feats { justify-content: center; }
+    .intro p { margin-inline: auto; }
+    .art { width: 100%; }
+  }
 
   /* Màn hình cảm ứng: không có hover, chạm vào nút để hiện các nút thao tác */
   @media (hover: none) {
@@ -64,7 +99,7 @@
   }
   /* Điện thoại: ô tìm kiếm chiếm cả hàng, rút gọn nhãn nút */
   @media (max-width: 640px) {
-    body.in .logo, .full { display: none; }
+    .logo, .full { display: none; }
     .search { flex-basis: 100%; }
     header { gap: 6px; }
     header button { padding: 0 10px; }
@@ -73,6 +108,11 @@
 </style>
 </head>
 <body>
+<script>
+  // Khôi phục quyền truy cập còn hạn trước khi trang hiện ra, để tải lại trang không bị nháy màn hình đăng nhập
+  let { token, expiresAt = 0 } = JSON.parse(localStorage.getItem('auth')) || {};
+  if (Date.now() < expiresAt) document.body.classList.add('in');
+</script>
 <header>
   <div class="bar">
     <div class="logo">Sơ đồ tư duy</div>
@@ -91,10 +131,50 @@
   <button id="zoomVal">100%</button>
   <button id="btnZoomIn">+</button>
 </header>
-<div id="wrap">
-  <div id="login">Dữ liệu được lưu vào file mindmap.json<br>trong Google Drive của bạn<br><button id="btnLogin">Đăng nhập bằng Google</button></div>
-  <div id="canvas"></div>
-</div>
+<section id="login">
+  <div class="hero">
+    <div class="intro">
+      <div class="brand">
+        <svg viewBox="0 0 32 32"><path d="M11 16C17 16 16 7 22 7M11 16C17 16 16 25 22 25" stroke="#9aa5ce" stroke-width="2.5" fill="none"/>
+          <circle cx="8" cy="16" r="5" fill="#1f2937"/><circle cx="25" cy="7" r="4" fill="#4c6ef5"/><circle cx="25" cy="25" r="4" fill="#12b886"/></svg>
+        Sơ đồ tư duy
+      </div>
+      <h1>Sắp xếp ý tưởng<br><span>rõ ràng, mạch lạc</span></h1>
+      <p>Ghi lại ý tưởng, chia nhỏ công việc và mở rộng từng nhánh chỉ với một cú chạm. Mọi thay đổi được lưu tự động.</p>
+      <button id="btnLogin">
+        <svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+        Đăng nhập bằng Google
+      </button>
+      <ul class="feats">
+        <li style="--c:#4c6ef5">Mở rộng, thu gọn từng nhánh</li>
+        <li style="--c:#12b886">Tìm kiếm & thu phóng</li>
+        <li style="--c:#f59f00">Dùng trên mọi thiết bị</li>
+      </ul>
+    </div>
+    <svg class="art" viewBox="0 0 430 290" aria-hidden="true">
+      <path stroke="#4c6ef5" d="M120 145C145 145 145 58 170 58"/>
+      <path stroke="#12b886" d="M120 145H170"/>
+      <path stroke="#f59f00" d="M120 145C145 145 145 232 170 232"/>
+      <path stroke="#4c6ef5" d="M270 58C290 58 290 32 310 32M270 58C290 58 290 84 310 84"/>
+      <path stroke="#12b886" d="M270 145C290 145 290 125 310 125M270 145C290 145 290 165 310 165"/>
+      <path stroke="#f59f00" d="M270 232C290 232 290 212 310 212M270 232C290 232 290 258 310 258"/>
+      <rect x="10" y="121" width="110" height="48" rx="14" fill="#1f2937"/><text x="65" y="145" fill="#fff">Ý tưởng</text>
+      <rect x="170" y="40" width="100" height="36" rx="10" fill="#4c6ef5"/><text x="220" y="58" fill="#fff">Kế hoạch</text>
+      <rect x="170" y="127" width="100" height="36" rx="10" fill="#12b886"/><text x="220" y="145" fill="#fff">Công việc</text>
+      <rect x="170" y="214" width="100" height="36" rx="10" fill="#f59f00"/><text x="220" y="232" fill="#fff">Mục tiêu</text>
+      <g fill="#fff" stroke-width="2">
+        <rect x="310" y="17" width="110" height="30" rx="8" stroke="#4c6ef5"/><rect x="310" y="69" width="110" height="30" rx="8" stroke="#4c6ef5"/>
+        <rect x="310" y="110" width="110" height="30" rx="8" stroke="#12b886"/><rect x="310" y="150" width="110" height="30" rx="8" stroke="#12b886"/>
+        <rect x="310" y="197" width="110" height="30" rx="8" stroke="#f59f00"/><rect x="310" y="243" width="110" height="30" rx="8" stroke="#f59f00"/>
+      </g>
+      <text class="sub" x="365" y="32">Tuần này</text><text class="sub" x="365" y="84">Tháng sau</text>
+      <text class="sub" x="365" y="125">Thiết kế</text><text class="sub" x="365" y="165">Lập trình</text>
+      <text class="sub" x="365" y="212">Doanh thu</text><text class="sub" x="365" y="258">Khách hàng</text>
+    </svg>
+  </div>
+  <div class="legal"><a href="privacy.html">Chính sách quyền riêng tư</a></div>
+</section>
+<div id="wrap"><div id="canvas"></div></div>
 
 <script src="https://accounts.google.com/gsi/client"></script>
 <script>
@@ -105,7 +185,7 @@ let maps = [], cur = null, hl = null, sel = null, zoom = 1;
 // Lưu trữ: file mindmap.json trong Google Drive của người đăng nhập (quyền drive.file chỉ thấy file do app tạo)
 const CLIENT_ID = '320793297160-7e6ef7ql35b9ic4k0ik0ht12gr7jip9g.apps.googleusercontent.com';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files', UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
-let token, expiresAt = 0, pending, fileId, saving = Promise.resolve();
+let pending, fileId, saving = Promise.resolve();
 
 const tokenClient = google.accounts.oauth2.initTokenClient({
   client_id: CLIENT_ID,
@@ -347,9 +427,12 @@ $('#btnLogout').onclick = () => {
   google.accounts.oauth2.revoke(token, () => location.reload());
 };
 
-// Tải lại trang: dùng lại quyền truy cập còn hạn (tối đa 1 giờ do Google cấp), hỏng thì quay về nút đăng nhập
-({ token, expiresAt } = JSON.parse(localStorage.getItem('auth')) || {});
-if (Date.now() < expiresAt) loadData().catch(() => { localStorage.removeItem('auth'); expiresAt = 0; });
+// Tải lại trang với quyền còn hạn (tối đa 1 giờ do Google cấp): tải dữ liệu luôn, hỏng thì quay về màn hình đăng nhập
+if (document.body.classList.contains('in')) loadData().catch(() => {
+  localStorage.removeItem('auth');
+  expiresAt = 0;
+  document.body.classList.remove('in');
+});
 </script>
 </body>
 </html>
