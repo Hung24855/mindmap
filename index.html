@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Sơ đồ tư duy</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1f2937; }
+  header { height: 56px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 20px;
+           background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.08); position: relative; z-index: 1; }
+  .logo { font-weight: 700; font-size: 17px; margin-right: 12px; }
+  header select, header button, header input { height: 36px; box-sizing: border-box; padding: 0 12px; border: 1px solid #e5e7eb;
+           border-radius: 8px; background: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+  header button:hover { background: #f3f4f6; }
+  header select { min-width: 220px; }
+  #search { margin-left: auto; width: 220px; cursor: text; }
+  #hitCount { font-size: 13px; color: #6b7280; min-width: 40px; }
+  #zoomVal { min-width: 60px; }
+  #btnNew { background: #4c6ef5; border-color: #4c6ef5; color: #fff; }
+  #btnDel:hover { color: #e03131; border-color: #ffc9c9; }
+  #wrap { position: absolute; top: 56px; left: 0; right: 0; bottom: 0; overflow: auto; display: flex; padding: 60px; cursor: grab;
+          box-sizing: border-box; background: #f7f8fc radial-gradient(#d9dde8 1px, transparent 1px) 0 0 / 22px 22px; }
+  #canvas { position: relative; margin: auto; flex-shrink: 0; }
+  svg { position: absolute; left: 0; top: 0; overflow: visible; }
+  path { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+  .node { position: absolute; transform: translateY(-50%); padding: 7px 16px; border: 2px solid var(--c); border-radius: 10px;
+          background: #fff; font-size: 14px; white-space: nowrap; cursor: pointer;
+          box-shadow: 0 2px 6px rgba(0,0,0,.06); transition: box-shadow .15s; }
+  .node:hover { box-shadow: 0 4px 14px rgba(0,0,0,.14); }
+  .node.d1 { background: var(--c); color: #fff; font-weight: 600; font-size: 15px; }
+  .node.root { background: var(--c); color: #fff; font-weight: 700; font-size: 18px; padding: 12px 24px; border-radius: 14px; }
+  .node.hl { outline: 3px solid #fcc419; outline-offset: 3px; }
+  .node span { display: block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+  .badge { position: absolute; right: -12px; top: 50%; transform: translateY(-50%); min-width: 20px; height: 20px; box-sizing: border-box;
+           border: 2px solid var(--c); border-radius: 10px; background: #fff; color: var(--c);
+           font-size: 11px; line-height: 16px; text-align: center; }
+  .actions { display: none; position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding-bottom: 6px; gap: 4px; }
+  .node:hover .actions { display: flex; }
+  .actions button { width: 26px; height: 26px; padding: 0; border: none; border-radius: 50%; background: #fff; color: #374151;
+                    font-size: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.25); cursor: pointer; }
+  .actions button:hover { background: #4c6ef5; color: #fff; }
+  .actions [data-a=del]:hover { background: #e03131; }
+  #login { margin: auto; text-align: center; color: #6b7280; }
+  #btnLogin { height: 44px; padding: 0 24px; margin-top: 12px; border: none; border-radius: 8px;
+              background: #4c6ef5; color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
+  body:not(.in) header > :not(.logo), body.in #login { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Sơ đồ tư duy</div>
+  <select id="maps"></select>
+  <button id="btnNew">+ Sơ đồ mới</button>
+  <button id="btnDel">Xóa sơ đồ</button>
+  <input id="search" placeholder="Tìm nhánh... (Enter để tìm tiếp)">
+  <span id="hitCount"></span>
+  <button id="btnExpand">Mở hết</button>
+  <button id="btnCollapse">Thu gọn</button>
+  <button id="btnZoomOut">−</button>
+  <button id="zoomVal">100%</button>
+  <button id="btnZoomIn">+</button>
+  <button id="btnLogout">Đăng xuất</button>
+</header>
+<div id="wrap">
+  <div id="login">Dữ liệu được lưu vào file mindmap.json trong Google Drive của bạn<br><button id="btnLogin">Đăng nhập bằng Google</button></div>
+  <div id="canvas"></div>
+</div>
+
+<script src="https://accounts.google.com/gsi/client"></script>
+<script>
+const $ = s => document.querySelector(s);
+const COLORS = ['#4c6ef5', '#12b886', '#f59f00', '#e64980', '#7950f2', '#15aabf', '#fa5252'];
+let maps = [], cur = null, hl = null, zoom = 1;
+
+// Lưu trữ: file mindmap.json trong Google Drive của người đăng nhập (quyền drive.file chỉ thấy file do app tạo)
+const CLIENT_ID = '320793297160-7e6ef7ql35b9ic4k0ik0ht12gr7jip9g.apps.googleusercontent.com';
+const DRIVE = 'https://www.googleapis.com/drive/v3/files', UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
+let token, expiresAt = 0, pending, fileId, saving = Promise.resolve();
+
+const tokenClient = google.accounts.oauth2.initTokenClient({
+  client_id: CLIENT_ID,
+  scope: 'https://www.googleapis.com/auth/drive.file',
+  callback: r => {
+    if (r.error) return;
+    token = r.access_token;
+    expiresAt = Date.now() + (r.expires_in - 60) * 1000;
+    pending();
+  },
+});
+
+// Token hết hạn sau 1 giờ: xin lại ngay trong thao tác của người dùng để popup không bị chặn
+function withToken(fn) {
+  if (Date.now() < expiresAt) return fn();
+  pending = fn;
+  tokenClient.requestAccessToken();
+}
+
+const api = (url, opt = {}) => fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + token, ...opt.headers } });
+
+// Gửi lần lượt để bản lưu sau không bị bản trước đè lên
+const save = () => withToken(() => {
+  saving = saving
+    .then(() => api(`${UPLOAD}/${fileId}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(maps) }))
+    .then(r => { if (!r.ok) throw r; })
+    .catch(() => alert('Lưu lên Google Drive thất bại'));
+});
+
+async function loadData() {
+  const q = encodeURIComponent("name='mindmap.json' and trashed=false");
+  const { files } = await (await api(`${DRIVE}?q=${q}&fields=files(id)`)).json();
+  if (files.length) {
+    fileId = files[0].id;
+    maps = await (await api(`${DRIVE}/${fileId}?alt=media`)).json();
+  } else {
+    const r = await api(DRIVE, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                 body: JSON.stringify({ name: 'mindmap.json', mimeType: 'application/json' }) });
+    fileId = (await r.json()).id;
+    maps = [newNode('Sơ đồ đầu tiên')];
+    save();
+  }
+  document.body.classList.add('in');
+  cur = maps[0] || null;
+  renderSelect();
+  render();
+}
+
+const newNode = text => ({ text, collapsed: false, children: [] });
+
+function renderSelect() {
+  $('#maps').replaceChildren(...maps.map((m, i) => new Option(m.text, i)));
+  $('#maps').value = maps.indexOf(cur);
+}
+
+function render() {
+  const canvas = $('#canvas');
+  canvas.replaceChildren();
+  if (!cur) return;
+
+  // Tính vị trí dọc: nút cha nằm giữa các nút con. Mỗi nhánh cấp 1 một màu, nhánh con kế thừa màu
+  const items = [];
+  let nextY = 0;
+  (function place(n, depth, parent, color) {
+    const item = { n, parent, depth, color };
+    items.push(item);
+    if (!n.collapsed && n.children.length) {
+      const kids = n.children.map((c, i) => place(c, depth + 1, item, depth ? color : COLORS[i % COLORS.length]));
+      item.y = (kids[0].y + kids.at(-1).y) / 2;
+    } else {
+      item.y = nextY;
+      nextY += 56;
+    }
+    return item;
+  })(cur, 0, null, '#1f2937');
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  canvas.append(svg);
+
+  items.forEach(p => {
+    const el = document.createElement('div');
+    el.className = 'node' + (p.depth === 0 ? ' root' : p.depth === 1 ? ' d1' : '') + (p.n === hl ? ' hl' : '');
+    el.style.setProperty('--c', p.color);
+    el.style.top = p.y + 'px';
+    el.title = p.n.text;
+    el.append(Object.assign(document.createElement('span'), { textContent: p.n.text }));
+    if (p.n.collapsed && p.n.children.length) el.insertAdjacentHTML('beforeend', `<b class="badge">${p.n.children.length}</b>`);
+    el.insertAdjacentHTML('beforeend', `<div class="actions"><button data-a="add">+</button><button data-a="edit">✎</button>${p.parent ? '<button data-a="del">×</button>' : ''}</div>`);
+    el.onclick = e => action(e.target.dataset.a, p);
+    canvas.append(el);
+    p.el = el;
+  });
+
+  // Đọc hết độ rộng trước rồi mới đặt vị trí, tránh trình duyệt phải tính lại bố cục sau mỗi nút
+  items.forEach(p => p.w = p.el.offsetWidth);
+  let width = 0;
+  items.forEach(p => {
+    p.x = p.parent ? p.parent.x + p.parent.w + 80 : 0;
+    p.el.style.left = p.x + 'px';
+    width = Math.max(width, p.x + p.w);
+  });
+
+  // Đường nối cong từ cạnh phải nút cha tới nút con
+  svg.innerHTML = items.filter(p => p.parent).map(p => {
+    const x1 = p.parent.x + p.parent.w, y1 = p.parent.y, x2 = p.x, y2 = p.y, mx = (x1 + x2) / 2;
+    return `<path stroke="${p.color}" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/>`;
+  }).join('');
+
+  canvas.style.width = width + 'px';
+  canvas.style.height = nextY + 'px';
+}
+
+function action(a, p) {
+  const n = p.n;
+  if (a === 'add') {
+    const t = prompt('Tên nhánh mới:');
+    if (!t) return;
+    n.children.push(newNode(t));
+    n.collapsed = false;
+  } else if (a === 'edit') {
+    const t = prompt('Sửa nội dung:', n.text);
+    if (!t) return;
+    n.text = t;
+    if (!p.parent) renderSelect();
+  } else if (a === 'del') {
+    if (!confirm('Xóa nhánh này và các nhánh con?')) return;
+    const sib = p.parent.n.children;
+    sib.splice(sib.indexOf(n), 1);
+  } else {
+    if (!n.children.length) return;
+    n.collapsed = !n.collapsed;
+  }
+  save();
+  render();
+}
+
+function setCollapsed(v) {
+  if (!cur) return;
+  (function walk(n) { n.children.forEach(c => { c.collapsed = v && c.children.length > 0; walk(c); }); })(cur);
+  cur.collapsed = false;
+  save();
+  render();
+}
+
+function setZoom(z) {
+  zoom = Math.min(2, Math.max(0.2, Math.round(z * 10) / 10));
+  $('#canvas').style.zoom = zoom;
+  $('#zoomVal').textContent = Math.round(zoom * 100) + '%';
+}
+
+// Tìm kiếm: Enter lần nữa sẽ nhảy tới kết quả tiếp theo, tự mở các nhánh cha để hiện kết quả
+let hits = [], hitIdx = 0, lastQ = '';
+$('#search').onkeydown = e => {
+  const q = e.target.value.trim().toLowerCase();
+  if (e.key !== 'Enter' || !q || !cur) return;
+  if (q !== lastQ) {
+    hits = [];
+    (function walk(n, path) {
+      if (n.text.toLowerCase().includes(q)) hits.push([...path, n]);
+      n.children.forEach(c => walk(c, [...path, n]));
+    })(cur, []);
+    hitIdx = 0;
+    lastQ = q;
+  } else {
+    hitIdx = (hitIdx + 1) % (hits.length || 1);
+  }
+  $('#hitCount').textContent = hits.length ? `${hitIdx + 1}/${hits.length}` : '0 kết quả';
+  if (!hits.length) return;
+  const path = hits[hitIdx];
+  path.slice(0, -1).forEach(a => a.collapsed = false);
+  hl = path.at(-1);
+  save();
+  render();
+  $('.node.hl').scrollIntoView({ block: 'center', inline: 'center' });
+};
+
+$('#maps').onchange = e => { cur = maps[e.target.value]; lastQ = ''; render(); };
+$('#btnExpand').onclick = () => setCollapsed(false);
+$('#btnCollapse').onclick = () => setCollapsed(true);
+$('#btnZoomIn').onclick = () => setZoom(zoom + 0.1);
+$('#btnZoomOut').onclick = () => setZoom(zoom - 0.1);
+$('#zoomVal').onclick = () => setZoom(1);
+
+// Ctrl + lăn chuột để phóng to/thu nhỏ, kéo nền để di chuyển
+const wrap = $('#wrap');
+wrap.onwheel = e => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  setZoom(zoom + (e.deltaY < 0 ? 0.1 : -0.1));
+};
+wrap.onmousedown = e => {
+  if (e.target.closest('.node')) return;
+  e.preventDefault();
+  const sx = e.clientX + wrap.scrollLeft, sy = e.clientY + wrap.scrollTop;
+  onmousemove = ev => wrap.scrollTo(sx - ev.clientX, sy - ev.clientY);
+  onmouseup = () => onmousemove = null;
+};
+
+$('#btnNew').onclick = () => {
+  const t = prompt('Tên sơ đồ mới:');
+  if (!t) return;
+  cur = newNode(t);
+  maps.push(cur);
+  save(); renderSelect(); render();
+};
+
+$('#btnDel').onclick = () => {
+  if (!cur || !confirm(`Xóa sơ đồ "${cur.text}"?`)) return;
+  maps.splice(maps.indexOf(cur), 1);
+  cur = maps[0] || null;
+  save(); renderSelect(); render();
+};
+
+$('#btnLogin').onclick = () => withToken(loadData);
+$('#btnLogout').onclick = () => google.accounts.oauth2.revoke(token, () => location.reload());
+</script>
+</body>
+</html>
