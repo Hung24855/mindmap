@@ -2,23 +2,28 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sơ đồ tư duy</title>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-  body { margin: 0; font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1f2937; }
-  header { height: 56px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 20px;
+  body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column;
+         font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1f2937; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 20px;
            background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.08); position: relative; z-index: 1; }
+  .bar { display: contents; }
+  #btnLogout { order: 1; }
   .logo { font-weight: 700; font-size: 17px; margin-right: 12px; }
   header select, header button, header input { height: 36px; box-sizing: border-box; padding: 0 12px; border: 1px solid #e5e7eb;
            border-radius: 8px; background: #fff; font: inherit; font-size: 14px; cursor: pointer; }
   header button:hover { background: #f3f4f6; }
-  header select { min-width: 220px; }
-  #search { margin-left: auto; width: 220px; cursor: text; }
-  #hitCount { font-size: 13px; color: #6b7280; min-width: 40px; }
-  #zoomVal { min-width: 60px; }
+  header select { flex: 1 1 160px; max-width: 240px; }
+  .search { position: relative; margin-left: auto; flex: 1 1 180px; max-width: 260px; }
+  #search { width: 100%; padding-right: 56px; cursor: text; }
+  #hitCount { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; color: #6b7280; pointer-events: none; }
+  #zoomVal { min-width: 56px; }
   #btnNew { background: #4c6ef5; border-color: #4c6ef5; color: #fff; }
   #btnDel:hover { color: #e03131; border-color: #ffc9c9; }
-  #wrap { position: absolute; top: 56px; left: 0; right: 0; bottom: 0; overflow: auto; display: flex; padding: 60px; cursor: grab;
+  #wrap { flex: 1; min-height: 0; overflow: auto; display: flex; padding: 60px; cursor: grab;
           box-sizing: border-box; background: #f7f8fc radial-gradient(#d9dde8 1px, transparent 1px) 0 0 / 22px 22px; }
   #canvas { position: relative; margin: auto; flex-shrink: 0; }
   svg { position: absolute; left: 0; top: 0; overflow: visible; }
@@ -40,29 +45,54 @@
                     font-size: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.25); cursor: pointer; }
   .actions button:hover { background: #4c6ef5; color: #fff; }
   .actions [data-a=del]:hover { background: #e03131; }
-  #login { margin: auto; text-align: center; color: #6b7280; }
+  #login { margin: auto; text-align: center; color: #6b7280; line-height: 1.5; }
   #btnLogin { height: 44px; padding: 0 24px; margin-top: 12px; border: none; border-radius: 8px;
               background: #4c6ef5; color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
-  body:not(.in) header > :not(.logo), body:not(.in) #canvas, body.in #login { display: none; }
+  body:not(.in) header > :not(.bar), body:not(.in) .bar > :not(.logo), body:not(.in) #canvas, body.in #login { display: none; }
+
+  /* Màn hình cảm ứng: không có hover, chạm vào nút để hiện các nút thao tác */
+  @media (hover: none) {
+    .node.sel .actions { display: flex; }
+    .actions button { width: 34px; height: 34px; font-size: 16px; }
+  }
+  /* Tablet: hàng 1 quản lý sơ đồ, hàng 2 tìm kiếm + công cụ xem */
+  @media (max-width: 1280px) {
+    header { padding: 8px 12px; }
+    .bar { display: flex; align-items: center; gap: inherit; width: 100%; }
+    header select { flex: 1; min-width: 0; max-width: none; }
+    .search { margin-left: 0; flex: 1 1 200px; max-width: none; }
+  }
+  /* Điện thoại: ô tìm kiếm chiếm cả hàng, rút gọn nhãn nút */
+  @media (max-width: 640px) {
+    body.in .logo, .full { display: none; }
+    .search { flex-basis: 100%; }
+    header { gap: 6px; }
+    header button { padding: 0 10px; }
+    #wrap { padding: 24px; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <div class="logo">Sơ đồ tư duy</div>
-  <select id="maps"></select>
-  <button id="btnNew">+ Sơ đồ mới</button>
-  <button id="btnDel">Xóa sơ đồ</button>
-  <input id="search" placeholder="Tìm nhánh... (Enter để tìm tiếp)">
-  <span id="hitCount"></span>
+  <div class="bar">
+    <div class="logo">Sơ đồ tư duy</div>
+    <select id="maps"></select>
+    <button id="btnNew">+<span class="full"> Sơ đồ mới</span></button>
+    <button id="btnDel">Xóa<span class="full"> sơ đồ</span></button>
+    <button id="btnLogout">Đăng xuất</button>
+  </div>
+  <div class="search">
+    <input id="search" placeholder="Tìm nhánh..." enterkeyhint="search">
+    <span id="hitCount"></span>
+  </div>
   <button id="btnExpand">Mở hết</button>
   <button id="btnCollapse">Thu gọn</button>
   <button id="btnZoomOut">−</button>
   <button id="zoomVal">100%</button>
   <button id="btnZoomIn">+</button>
-  <button id="btnLogout">Đăng xuất</button>
 </header>
 <div id="wrap">
-  <div id="login">Dữ liệu được lưu vào file mindmap.json trong Google Drive của bạn<br><button id="btnLogin">Đăng nhập bằng Google</button></div>
+  <div id="login">Dữ liệu được lưu vào file mindmap.json<br>trong Google Drive của bạn<br><button id="btnLogin">Đăng nhập bằng Google</button></div>
   <div id="canvas"></div>
 </div>
 
@@ -70,7 +100,7 @@
 <script>
 const $ = s => document.querySelector(s);
 const COLORS = ['#4c6ef5', '#12b886', '#f59f00', '#e64980', '#7950f2', '#15aabf', '#fa5252'];
-let maps = [], cur = null, hl = null, zoom = 1;
+let maps = [], cur = null, hl = null, sel = null, zoom = 1;
 
 // Lưu trữ: file mindmap.json trong Google Drive của người đăng nhập (quyền drive.file chỉ thấy file do app tạo)
 const CLIENT_ID = '320793297160-7e6ef7ql35b9ic4k0ik0ht12gr7jip9g.apps.googleusercontent.com';
@@ -157,7 +187,7 @@ function render() {
 
   items.forEach(p => {
     const el = document.createElement('div');
-    el.className = 'node' + (p.depth === 0 ? ' root' : p.depth === 1 ? ' d1' : '') + (p.n === hl ? ' hl' : '');
+    el.className = 'node' + (p.depth === 0 ? ' root' : p.depth === 1 ? ' d1' : '') + (p.n === hl ? ' hl' : '') + (p.n === sel ? ' sel' : '');
     el.style.setProperty('--c', p.color);
     el.style.top = p.y + 'px';
     el.title = p.n.text;
@@ -205,7 +235,8 @@ function action(a, p) {
     const sib = p.parent.n.children;
     sib.splice(sib.indexOf(n), 1);
   } else {
-    if (!n.children.length) return;
+    sel = n;
+    if (!n.children.length) return render();
     n.collapsed = !n.collapsed;
   }
   save();
