@@ -114,6 +114,7 @@ const tokenClient = google.accounts.oauth2.initTokenClient({
     if (r.error) return;
     token = r.access_token;
     expiresAt = Date.now() + (r.expires_in - 60) * 1000;
+    localStorage.setItem('auth', JSON.stringify({ token, expiresAt }));
     pending();
   },
 });
@@ -341,7 +342,14 @@ $('#btnDel').onclick = () => {
 };
 
 $('#btnLogin').onclick = () => withToken(loadData);
-$('#btnLogout').onclick = () => google.accounts.oauth2.revoke(token, () => location.reload());
+$('#btnLogout').onclick = () => {
+  localStorage.removeItem('auth');
+  google.accounts.oauth2.revoke(token, () => location.reload());
+};
+
+// Tải lại trang: dùng lại quyền truy cập còn hạn (tối đa 1 giờ do Google cấp), hỏng thì quay về nút đăng nhập
+({ token, expiresAt } = JSON.parse(localStorage.getItem('auth')) || {});
+if (Date.now() < expiresAt) loadData().catch(() => { localStorage.removeItem('auth'); expiresAt = 0; });
 </script>
 </body>
 </html>
